@@ -79,6 +79,7 @@ local function row(r: radar.Row): Node
 		class = class,
 		key = "agent-" .. r.pane,
 		tone = radar.TONE[r.kind],
+		attrs = if r.color then { ["data-tab-color"] = r.color } else nil,
 		actions = { click = "go=" .. r.pane },
 	}, children)
 end

@@ -23,6 +23,8 @@ local function model(agents: { any }, memory: any, opts: { [string]: any }?): an
 		memory = memory,
 		sessions = o.sessions or { { id = 1, name = "setare" }, { id = 2, name = "kodacoda" } },
 		positions = o.positions or { [10] = 1, [20] = 2 },
+		tab_names = o.tab_names or {},
+		tab_colors = o.tab_colors or {},
 		branches = o.branches or {},
 		focused = o.focused,
 		now = o.now or 1000,
@@ -189,6 +191,22 @@ do
 	check("delivery error flag", by[3].error, true)
 	check("wait fallback", by[4].message, "Waiting for your input")
 	check("unknown session", by[4].where, "")
+end
+
+-- A tab the user named gives its agents that name in place of the folder's.
+do
+	local mem = {}
+	local list = { agent(1, "idle", { cwd = "/work/api" }), agent(2, "idle", { cwd = "/work/web", tab = 20 }) }
+	radar.observe(mem, list, nil, 0)
+	local m = model(list, mem, { tab_names = { [20] = "Agent radar" }, tab_colors = { [20] = "purple" } })
+	local by = {}
+	for _, r in m.rows do
+		by[r.pane] = r
+	end
+	check("unnamed tab keeps folder", by[1].name, "api")
+	check("named tab", by[2].name, "Agent radar")
+	check("uncolored tab", by[1].color, nil)
+	check("colored tab", by[2].color, "purple")
 end
 
 do

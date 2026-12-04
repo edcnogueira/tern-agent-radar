@@ -125,6 +125,28 @@
 		background: rgb(from var(--tc) r g b / 11%);
 	}
 
+	/* A tab's color label tints its agents' rows; the palette is Tern's own tab colors. */
+	.ar-row[data-tab-color='red'] { --tab: light-dark(#ff3b30, #ff453a); }
+	.ar-row[data-tab-color='orange'] { --tab: light-dark(#ff9500, #ff9f0a); }
+	.ar-row[data-tab-color='yellow'] { --tab: light-dark(#e6ac00, #ffd60a); }
+	.ar-row[data-tab-color='green'] { --tab: light-dark(#28b450, #30d158); }
+	.ar-row[data-tab-color='teal'] { --tab: light-dark(#1ea0be, #40c8e0); }
+	.ar-row[data-tab-color='blue'] { --tab: light-dark(#007aff, #0a84ff); }
+	.ar-row[data-tab-color='purple'] { --tab: light-dark(#af52de, #bf5af2); }
+	.ar-row[data-tab-color='pink'] { --tab: light-dark(#ff2d55, #ff375f); }
+
+	.ar-row[data-tab-color] {
+		background: rgb(from var(--tab) r g b / 9%);
+	}
+
+	.ar-row[data-tab-color]:hover {
+		background: rgb(from var(--tab) r g b / 14%);
+	}
+
+	.ar-row[data-tab-color].ar-cur {
+		background: rgb(from var(--tab) r g b / 18%);
+	}
+
 	.ar-l1,
 	.ar-l2 {
 		display: flex;

@@ -35,7 +35,7 @@ Agents are grouped and ordered by who needs you:
 | Done | Turn ended (done, or failed in red) and you haven't focused the pane since | Newest first |
 | Idle (folded) | Idle agents you've seen, and exited ones | Newest first |
 
-Each row has the project (the agent's folder name), its git branch, how long it has been in that state, the first line of the agent's last message (omp agents; others have none) and where it is (`session › tab`, or `parked`). A mark before the name tells the state: a ring while working, a check or a cross when a turn ended, a hollow dot when idle. The pane you're in is highlighted.
+Each row has the tab's name when you gave it one (else the project, the agent's folder name), its git branch, how long it has been in that state, the first line of the agent's last message (omp agents; others have none) and where it is (`session › tab`, or `parked`). A mark before the name tells the state: a ring while working, a check or a cross when a turn ended, a hollow dot when idle. The pane you're in is highlighted. A tab with a color label tints its agents' rows with that color.
 
 ## Width
 

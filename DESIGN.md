@@ -48,7 +48,8 @@ flowchart LR
 | Field | Source |
 | --- | --- |
 | state | `state` from `cx.agents:list()`; `done` / `failed` when a turn ends (working/waiting → idle, `failed` from `agent_finished`), kept until the agent works again or you focus it |
-| name | basename of `cwd` (fallback: pane title) |
+| name | the tab's `name` from `cx.session:tabs()` when the user gave it one; else basename of `cwd` (fallback: pane title) |
+| tint | the tab's `color` from `cx.session:tabs()` (Tern's tab color labels), as `data-tab-color` on the row; `radar.css` maps it to Tern's tab palette |
 | branch | `cx.git:repo(cwd)` (async), local-host agents only, cached per cwd, refreshed every 30 s; hidden when unknown |
 | location | `session` and `tab` fields of `cx.agents:list()` (present at runtime, not in `tern.d.luau`): session name from `cx.session:sessions()`, tab position from `cx.session:tabs()`; `parked` when the agent is in the deck |
 | age | time since the radar first saw the current state, kept in `tern.kv` so reloads and other windows agree |
