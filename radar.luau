@@ -33,6 +33,7 @@ export type Agent = {
 	alive: boolean?,
 	host: number?,
 	title: string?,
+	program: string?,
 }
 
 export type Row = {
@@ -40,6 +41,8 @@ export type Row = {
 	-- Section id: wait, work, done, fail, idle or exited.
 	kind: string,
 	name: string,
+	-- What the agent is on, as its pane's title says it; nil when that only repeats the row.
+	title: string?,
 	branch: string?,
 	session: string?,
 	where: string,
@@ -311,19 +314,25 @@ function radar.build(input: Input): Model
 			where = if place == "parked" then "parked" elseif place then "tab " .. place else ""
 		end
 		local since = if m then m.since else input.now
+		local cwd = a.cwd or ""
+		local title = radar.headline(a.title, 120)
+		local name = if cwd ~= "" then radar.basename(cwd) else title or ("pane " .. a.pane)
+		if title == name or title == a.program then
+			title = nil
+		end
 		local message = radar.headline(a.last_message, 160)
 		local err = false
 		if a.delivery_error and a.delivery_error ~= "" then
 			message = radar.headline(a.delivery_error, 160)
 			err = true
-		elseif message == nil and kind == "wait" then
+		elseif message == nil and title == nil and kind == "wait" then
 			message = "Waiting for your input"
 		end
-		local cwd = a.cwd or ""
 		table.insert(rows, {
 			pane = a.pane,
 			kind = kind,
-			name = if cwd ~= "" then radar.basename(cwd) else a.title or ("pane " .. a.pane),
+			name = name,
+			title = title,
 			branch = input.branches[a.pane],
 			session = session,
 			where = where,
@@ -443,9 +452,10 @@ local function disambiguate(labels: { string }, rows: { Row }, extra: (Row) -> s
 end
 
 function radar.picks(model: Model): { Pick }
+	-- Typing filters on the label only, so the title is in it.
 	local labels: { string } = {}
 	for i, r in model.rows do
-		labels[i] = r.name
+		labels[i] = if r.title then r.name .. " · " .. radar.cut(r.title, 60) else r.name
 	end
 	disambiguate(labels, model.rows, function(r: Row): string?
 		return r.branch
@@ -481,6 +491,43 @@ function radar.picks(model: Model): { Pick }
 		})
 	end
 	return picks
+end
+
+export type CardRow = {
+	id: string,
+	label: string,
+	text: string,
+	tone: string,
+	actions: { { id: string, label: string } },
+}
+
+local CARD: { [string]: { word: string, tone: string } } = {
+	wait = { word = "needs you", tone = "warn" },
+	work = { word = "working", tone = "accent" },
+	done = { word = "done", tone = "ok" },
+	fail = { word = "failed", tone = "error" },
+	idle = { word = "idle", tone = "muted" },
+	exited = { word = "exited", tone = "muted" },
+}
+
+-- The widget's hover card: an agent per row in jump order, each with a Jump
+-- button. The card is narrow and cuts the label to fit the text, so the text
+-- is the state alone. Tern keeps 32 rows, and leaves out a row whose label
+-- or text is over 200 characters.
+function radar.card(model: Model): { CardRow }
+	local rows: { CardRow } = {}
+	for i = 1, math.min(#model.rows, 32) do
+		local r = model.rows[i]
+		local c = CARD[r.kind]
+		table.insert(rows, {
+			id = tostring(r.pane),
+			label = radar.cut(if r.title then r.name .. " · " .. r.title else r.name, 200),
+			text = c.word .. " " .. r.age,
+			tone = c.tone,
+			actions = { { id = "go", label = "Jump" } },
+		})
+	end
+	return rows
 end
 
 -- `pane`'s share of the width of the tab `tree` lays out, and the side its

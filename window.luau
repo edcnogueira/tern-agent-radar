@@ -1,6 +1,6 @@
 --!strict
 -- agent-radar, window half: one canvas listing every agent across sessions,
--- a picker to jump to one, a status line count and a toast when an agent
+-- a picker to jump to one, a widget counting them and a toast when an agent
 -- starts waiting for you. `radar.luau` holds the logic, `view.luau` the nodes.
 
 local radar = require("./radar")
@@ -21,9 +21,9 @@ local stored = "" -- the memory JSON last read or written, to write only changes
 type Branch = { name: string?, at: number, pending: boolean }
 local branches: { [string]: Branch } = {}
 
--- Last model, for the status formatter (which may not call any cx).
-local counts: radar.Counts = { wait = 0, work = 0, done = 0, idle = 0 }
-local shown_counts = ""
+-- The widget's view at the last tick: its render may not call any cx.
+local widget: WidgetView? = nil
+local shown_widget = "" -- its JSON, to refresh the chrome only on changes
 
 -- Canvas JSON last set per canvas pane, so unchanged views aren't sent again.
 local drawn: { [number]: string } = {}
@@ -115,6 +115,7 @@ local function agents(cx: WindowCx): { radar.Agent }
 			alive = a.alive ~= false,
 			host = num(a.host),
 			title = str(a.title),
+			program = str(a.program),
 		})
 	end
 	return out
@@ -291,10 +292,37 @@ local function where_line(r: radar.Row): string
 	if r.location ~= "" then
 		table.insert(parts, r.location)
 	end
-	if r.message then
-		table.insert(parts, radar.cut(r.message, 90))
+	local subject = r.message or r.title
+	if subject then
+		table.insert(parts, radar.cut(subject, 90))
 	end
 	return table.concat(parts, " · ")
+end
+
+-- The widget: the counts that matter, the most urgent setting the tone, and
+-- every agent in its card.
+local function widget_of(model: radar.Model): WidgetView?
+	if model.total == 0 then
+		return nil
+	end
+	local c = model.counts
+	local parts: { string } = {}
+	if c.wait > 0 then
+		table.insert(parts, c.wait .. " need you")
+	end
+	if c.work > 0 then
+		table.insert(parts, c.work .. " working")
+	end
+	if c.done > 0 then
+		table.insert(parts, c.done .. " done")
+	end
+	return {
+		text = if #parts > 0 then table.concat(parts, " · ") else c.idle .. " idle",
+		icon = if c.wait > 0 then "bell" else nil,
+		tone = if c.wait > 0 then "warn" elseif c.done > 0 then "ok" elseif c.work > 0 then "accent" else "muted",
+		command = OPEN,
+		card = radar.card(model),
+	}
 end
 
 -- One pass: read the agents, update the memory, toast new waits, note the
@@ -314,16 +342,16 @@ local function tick(cx: WindowCx): radar.Model
 		for _, pane in waiting do
 			for _, r in model.rows do
 				if r.pane == pane then
-					cx:toast("info", r.name .. " needs you", where_line(r))
+					cx:toast("warning", r.name .. " needs you", where_line(r))
 				end
 			end
 		end
 	end
 
-	counts = model.counts
-	local c = string.format("%d/%d/%d/%d", counts.wait, counts.work, counts.done, counts.idle)
-	if c ~= shown_counts then
-		shown_counts = c
+	widget = widget_of(model)
+	local w = if widget then tern.json.encode(widget) else ""
+	if w ~= shown_widget then
+		shown_widget = w
 		tern.chrome.refresh()
 	end
 
@@ -526,6 +554,17 @@ tern.on("canvas_action", function(ev: CanvasAction, cx: WindowCx): boolean?
 	return true
 end)
 
+-- A Jump button of the widget's card: like the picker, it leaves the radar where it is.
+tern.on("widget_action", function(ev: WidgetActionEvent, cx: WindowCx): boolean?
+	local pane = tonumber(ev.row)
+	if ev.act ~= "go" or pane == nil then
+		return false
+	end
+	jump(cx, pane, false)
+	safe_tick(cx)
+	return true
+end)
+
 tern.on("focus", function(ev: FocusEvent, cx: WindowCx)
 	load_memory()
 	if radar.see(memory, ev.pane) then
@@ -564,16 +603,11 @@ local function loop(cx: WindowCx?)
 end
 tern.timer(100, loop)
 
-tern.chrome.status(function(_pane: StatusPaneInfo): { StatusSegment }?
-	local segs: { StatusSegment } = {}
-	if counts.wait > 0 then
-		table.insert(segs, { text = counts.wait .. " need you", icon = "bell", tone = "warning", command = OPEN })
-	end
-	if counts.work > 0 then
-		table.insert(segs, { text = counts.work .. " working", icon = "run", tone = "info", command = OPEN })
-	end
-	if counts.done > 0 then
-		table.insert(segs, { text = counts.done .. " done", icon = "check", tone = "success", command = OPEN })
-	end
-	return if #segs > 0 then segs else nil
-end)
+tern.chrome.widget("agents", {
+	name = "Agent Radar",
+	description = "Agents that need you, work or just finished; its card lists every agent with a Jump button",
+	icon = "compass",
+	render = function(_pane: StatusPaneInfo?): WidgetView?
+		return widget
+	end,
+})

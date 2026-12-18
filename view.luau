@@ -49,7 +49,17 @@ local GLYPH: { [string]: string } = { done = "✓", fail = "✕" }
 
 local function row(r: radar.Row): Node
 	local wait = r.kind == "wait"
-	local where_below = r.message ~= nil and not wait
+	-- A title says what an agent is on; its last message is kept for what it
+	-- asks, how its turn ended or why a prompt failed.
+	local message = if r.title == nil or r.error or wait or r.kind == "done" or r.kind == "fail" then r.message else nil
+	local below: { { Node } } = {}
+	if r.title then
+		table.insert(below, { text("ar-title", r.title) })
+	end
+	if message then
+		table.insert(below, { text(if r.error then "ar-msg ar-err" else "ar-msg", message) })
+	end
+	local where_below = #below > 0 and not wait
 	local line: { Node } = {
 		el("span", { class = "ar-glyph", text = GLYPH[r.kind] }),
 		text("ar-name", r.name),
@@ -64,11 +74,10 @@ local function row(r: radar.Row): Node
 	table.insert(line, text("ar-age", r.age))
 
 	local children: { Node } = { el("div", { class = "ar-l1" }, line) }
-	if r.message then
-		local l2: { Node } = { text(if r.error then "ar-msg ar-err" else "ar-msg", r.message) }
-		if r.where ~= "" and where_below then
-			table.insert(l2, text("ar-where", r.where))
-		end
+	if r.where ~= "" and where_below then
+		table.insert(below[#below], text("ar-where", r.where))
+	end
+	for _, l2 in below do
 		table.insert(children, el("div", { class = "ar-l2" }, l2))
 	end
 	local class = "ar-row ar-" .. r.kind
