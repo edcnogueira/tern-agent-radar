@@ -240,6 +240,47 @@ do
 	check("pick located detail", picks[1].detail, "1m")
 end
 
+-- Titles say what an agent is on, unless they only repeat the row; the widget card lists the rows.
+do
+	local mem = {}
+	local big = 9007199254740991
+	local list = {
+		agent(1, "waiting_input", { cwd = "/w/api", title = "  Fix login  " }),
+		agent(2, "working", { cwd = "/w/api", title = "api" }),
+		agent(3, "idle", { cwd = "/w/web", title = "omp", program = "omp", last_message = "Done." }),
+		agent(big, "working", { cwd = "", title = "Shell agent" }),
+	}
+	radar.observe(mem, list, nil, 0)
+	local m = model(list, mem, { now = 120 })
+	local by = {}
+	for _, r in m.rows do
+		by[r.pane] = r
+	end
+	check("title", by[1].title, "Fix login")
+	check("titled wait has no stock message", by[1].message, nil)
+	check("title repeating the name", by[2].title, nil)
+	check("title repeating the program", by[3].title, nil)
+	check("title as the name", by[big].name, "Shell agent")
+	check("title as the name, once", by[big].title, nil)
+	check("pick label with title", radar.picks(m)[1].label, "api · Fix login")
+
+	local card = radar.card(m)
+	check("card rows", #card, 4)
+	check("card wait", card[1].id .. "|" .. card[1].label .. "|" .. card[1].text .. "|" .. card[1].tone, "1|api · Fix login|needs you 2m|warn")
+	check("card work", card[2].label .. "|" .. card[2].text .. "|" .. card[2].tone, "api|working 2m|accent")
+	check("card id of a large pane", tonumber(card[3].id), big)
+	check("card idle", card[4].text .. "|" .. card[4].tone, "idle 2m ago|muted")
+	check("card button", card[1].actions[1].id, "go")
+
+	local many = {}
+	for i = 1, 40 do
+		table.insert(many, agent(i, "working", { cwd = "/w/" .. string.rep("x", 300) }))
+	end
+	local capped = radar.card(model(many, {}))
+	check("card keeps 32 rows", #capped, 32)
+	check("card label within 200 characters", utf8.len(capped[1].label), 200)
+end
+
 -- The radar's place in a tab: [1 | [2 / [3 | 9]]], the radar is pane 9.
 do
 	local function leaf(pane: number): any
